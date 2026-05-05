@@ -1,0 +1,60 @@
+# Build artifacts
+build/
+*.exe
+*.o
+*.out
+*.a
+*.so
+*.dylib
+
+# IDE and editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Debug files
+*.dSYM/
+*.su
+*.idb
+*.pdb
+
+# Compiled Object files
+*.slo
+*.lo
+*.ko
+*.obj
+*.elf
+
+# Precompiled Headers
+*.gch
+*.pch
+
+# Executables (old location)
+test
+example
+heap_demo
+
+# Core dumps
+core
+*.core
+
+# Coverage files
+*.gcov
+*.gcda
+*.gcno
+
+# OS-specific
+Thumbs.db
+Desktop.ini
+
+# Backup files
+*.bak
+*.backup
+*~
+
+# Temporary files
+*.tmp
+*.temp

@@ -1,0 +1,46 @@
+# Build artifacts
+build/
+*.exe
+*.o
+*.out
+*.a
+*.so
+*.dylib
+
+# IDE and editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Debug files
+*.dSYM/
+*.su
+*.idb
+*.pdb
+
+# Compiled Object files
+*.slo
+*.lo
+*.ko
+*.obj
+*.elf
+
+# Precompiled Headers
+*.gch
+*.pch
+
+# Executables (old location)
+avl_demo
+perf_demo
+test
+comp_test
+example
+simple_test
+perf
+
+# Core dumps
+core
+*.core

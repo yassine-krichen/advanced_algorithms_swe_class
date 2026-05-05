@@ -1,0 +1,672 @@
+% ============================================================
+%  AVL TREE + MIN-HEAP  —  Exam Cheatsheet
+%  Compile with: pdflatex cheatsheet.tex
+% ============================================================
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=1.2cm]{geometry}
+\usepackage{multicol}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{enumitem}
+\usepackage{fancyhdr}
+\usepackage{mdframed}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+
+% ---- colours ----
+\definecolor{codebg}{RGB}{245,245,245}
+\definecolor{keyword}{RGB}{0,0,180}
+\definecolor{comment}{RGB}{80,120,80}
+\definecolor{string}{RGB}{160,32,32}
+\definecolor{seccolor}{RGB}{20,60,120}
+\definecolor{boxbg}{RGB}{230,240,255}
+\definecolor{warnbg}{RGB}{255,245,220}
+
+% ---- code style ----
+\lstset{
+  backgroundcolor=\color{codebg},
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{keyword}\bfseries,
+  commentstyle=\color{comment}\itshape,
+  stringstyle=\color{string},
+  breaklines=true,
+  frame=single,
+  framerule=0.3pt,
+  numbers=none,
+  tabsize=3,
+  morekeywords={return,if,else,while,for,NULL,int,void,struct,typedef,free,malloc},
+  xleftmargin=4pt, xrightmargin=4pt,
+  aboveskip=3pt, belowskip=3pt,
+}
+
+% ---- section style ----
+\titleformat{\section}{\large\bfseries\color{seccolor}}{}{0em}{}[\titlerule]
+\titleformat{\subsection}{\normalsize\bfseries\color{seccolor}}{}{0em}{\textbullet\ }
+\titlespacing{\section}{0pt}{6pt}{3pt}
+\titlespacing{\subsection}{0pt}{4pt}{2pt}
+
+% ---- helpers ----
+\newcommand{\key}[1]{\textbf{\texttt{#1}}}
+\newenvironment{notebox}{\begin{mdframed}[backgroundcolor=boxbg,linewidth=0.4pt,innertopmargin=3pt,innerbottommargin=3pt]}{\end{mdframed}}
+\newenvironment{warnbox}{\begin{mdframed}[backgroundcolor=warnbg,linewidth=0.4pt,innertopmargin=3pt,innerbottommargin=3pt]}{\end{mdframed}}
+
+\setlist[itemize]{noitemsep,topsep=2pt,leftmargin=*}
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{\small AVL + Min-Heap Cheatsheet}
+\lhead{\small GL3 — Advanced Algorithmics}
+\rfoot{\small\thepage}
+
+% ============================================================
+\begin{document}
+\begin{multicols}{2}
+
+% ----------------------------------------------------------
+\section{AVL TREE}
+% ----------------------------------------------------------
+
+\subsection{Structure}
+\begin{lstlisting}
+typedef struct AVLNode {
+    int key;
+    int balance; // height(L) - height(R)
+    struct AVLNode* left;
+    struct AVLNode* right;
+} AVLNode;
+\end{lstlisting}
+
+\begin{notebox}
+\textbf{Balance invariant:} every node has balance $\in \{-1, 0, +1\}$.\\
+\textbf{Height:} $h(\texttt{NULL})=-1$,\ \ $h(n)=1+\max(h(L),h(R))$.\\
+\textbf{Max height} for $n$ nodes: $\approx 1.44\log_2 n$.
+\end{notebox}
+
+\subsection{Height \& Balance}
+\begin{lstlisting}
+int height(AVLNode* n) {
+    if (n == NULL) return -1;
+    return 1 + max(height(n->left),
+                   height(n->right));
+}
+void update_balance(AVLNode* n) {
+    n->balance = height(n->left)
+               - height(n->right);
+}
+\end{lstlisting}
+
+% ---- ROTATIONS ----
+\subsection{Rotations — 4 Cases}
+
+\begin{notebox}
+\small
+\begin{tabular}{llll}
+\textbf{Case} & \textbf{Condition} & \textbf{Rotation} \\
+LL & bal$>$1, left.bal$\geq$0 & rotate\_right \\
+LR & bal$>$1, left.bal$<$0  & rotate\_left(left), rotate\_right \\
+RR & bal$<$-1, right.bal$\leq$0 & rotate\_left \\
+RL & bal$<$-1, right.bal$>$0 & rotate\_right(right), rotate\_left \\
+\end{tabular}
+\end{notebox}
+
+\begin{lstlisting}
+// RIGHT rotation  (LL case)
+//       y              x
+//      / \     =>     / \
+//     x   C          A   y
+//    / \                 / \
+//   A   B               B   C
+AVLNode* rotate_right(AVLNode* y) {
+    AVLNode* x = y->left;
+    AVLNode* B = x->right;
+    x->right = y;
+    y->left  = B;
+    update_balance(y); // y FIRST
+    update_balance(x);
+    return x;
+}
+// LEFT rotation  (RR case) — mirror:
+AVLNode* rotate_left(AVLNode* x) {
+    AVLNode* y = x->right;
+    AVLNode* B = y->left;
+    y->left  = x;
+    x->right = B;
+    update_balance(x); // x FIRST
+    update_balance(y);
+    return y;
+}
+// LR: left on left child, then right
+AVLNode* rotate_LR(AVLNode* z) {
+    z->left = rotate_left(z->left);
+    return rotate_right(z);
+}
+// RL: right on right child, then left
+AVLNode* rotate_RL(AVLNode* x) {
+    x->right = rotate_right(x->right);
+    return rotate_left(x);
+}
+\end{lstlisting}
+
+\subsection{Optimised Balance Formulas — O(1)}
+
+After \textbf{right rotation} ($y$ old root with balance $b_y$, $x$ left child with $b_x$):
+\[
+b_x^{\,\text{new}} = b_x - 1 - \max(0,\, b_y)
+\]
+\[
+b_y^{\,\text{new}} = b_y - 1 + \min(b_x^{\,\text{new}},\, 0)
+\]
+
+After \textbf{left rotation} ($x$ old root $b_x$, $y$ right child $b_y$):
+\[
+b_y^{\,\text{new}} = b_y + 1 + \max(0,\, b_x)
+\]
+\[
+b_x^{\,\text{new}} = b_x + 1 - \min(b_y^{\,\text{new}},\, 0)
+\]
+
+\begin{warnbox}
+\small Exam shortcut — two-case form for right rotation:\\
+$b_y^{\text{new}} = b_y - 1$\ \ if $b_x^{\text{new}} \geq 0$\\
+$b_y^{\text{new}} = b_x - 2 + \min(0, b_y)$\ \ if $b_x^{\text{new}} < 0$
+\end{warnbox}
+
+\subsection{Rebalance}
+\begin{lstlisting}
+AVLNode* rebalance(AVLNode* n) {
+    update_balance(n);
+    if (n->balance > 1) {
+        if (n->left->balance >= 0)
+            return rotate_right(n);    // LL
+        return rotate_LR(n);           // LR
+    }
+    if (n->balance < -1) {
+        if (n->right->balance <= 0)
+            return rotate_left(n);     // RR
+        return rotate_RL(n);           // RL
+    }
+    return n; // already balanced
+}
+\end{lstlisting}
+
+\subsection{Insert — O(log n)}
+\begin{lstlisting}
+AVLNode* avl_insert(AVLNode* n, int key) {
+    if (n == NULL) return create_node(key);
+    if (key < n->key)
+        n->left  = avl_insert(n->left,  key);
+    else if (key > n->key)
+        n->right = avl_insert(n->right, key);
+    // duplicate: ignore
+    return rebalance(n);
+}
+\end{lstlisting}
+
+\subsection{Delete — O(log n)}
+\begin{lstlisting}
+// Helper: leftmost node (minimum)
+AVLNode* find_min(AVLNode* n) {
+    while (n->left != NULL) n = n->left;
+    return n;
+}
+AVLNode* avl_delete(AVLNode* n, int key) {
+    if (n == NULL) return NULL;
+    if (key < n->key)
+        n->left  = avl_delete(n->left, key);
+    else if (key > n->key)
+        n->right = avl_delete(n->right, key);
+    else { // found
+        if (n->left == NULL)
+            { AVLNode* t=n->right; free(n); return t; }
+        if (n->right == NULL)
+            { AVLNode* t=n->left;  free(n); return t; }
+        // two children: replace with inorder successor
+        AVLNode* s = find_min(n->right);
+        n->key = s->key;
+        n->right = avl_delete(n->right, s->key);
+    }
+    return rebalance(n);
+}
+\end{lstlisting}
+
+% ----------------------------------------------------------
+\section{MIN-HEAP / PRIORITY QUEUE}
+% ----------------------------------------------------------
+
+\subsection{Structure \& Index Laws}
+\begin{lstlisting}
+typedef struct { int priority; int value; } Item;
+typedef struct { Item* array; int size; } MinHeap;
+\end{lstlisting}
+
+\begin{notebox}
+For element at index $i$:\\
+\textbf{Parent:} $(i-1)/2$ \quad
+\textbf{Left child:} $2i+1$ \quad
+\textbf{Right child:} $2i+2$\\
+\textbf{Heap property:} \texttt{array[parent].priority} $\leq$ \texttt{array[child].priority}
+\end{notebox}
+
+\subsection{HeapifyUp — after Insert}
+\begin{lstlisting}
+// Item too small (urgent) -> move UP
+void heapifyUp(MinHeap* H, int i) {
+    int p = (i - 1) / 2;
+    while (i > 0 &&
+           H->array[i].priority < H->array[p].priority) {
+        swap(&H->array[i], &H->array[p]);
+        i = p;
+        p = (i - 1) / 2;
+    }
+}
+\end{lstlisting}
+
+\subsection{HeapifyDown — after ExtractMin}
+\begin{lstlisting}
+// Item too large (not urgent) -> sink DOWN
+void heapifyDown(MinHeap* H, int i) {
+    while (2*i + 1 < H->size) {
+        int l = 2*i+1, r = 2*i+2, m = l;
+        if (r < H->size &&
+            H->array[r].priority < H->array[l].priority)
+            m = r;
+        if (H->array[i].priority > H->array[m].priority) {
+            swap(&H->array[i], &H->array[m]);
+            i = m;
+        } else break;
+    }
+}
+\end{lstlisting}
+
+\subsection{Insert \& ExtractMin — O(log n)}
+\begin{lstlisting}
+void insert(MinHeap* H, Item item) {
+    H->array[H->size++] = item;
+    heapifyUp(H, H->size - 1);
+}
+Item extractMin(MinHeap* H) {
+    Item min = H->array[0];
+    H->array[0] = H->array[--H->size];
+    heapifyDown(H, 0);
+    return min;
+}
+\end{lstlisting}
+
+\subsection{ModifPriority — O(n)}
+\begin{lstlisting}
+void modifPriority(MinHeap* H, int val, int newP) {
+    int i = 0;
+    while (i < H->size && H->array[i].value != val)
+        i++;
+    if (i == H->size) return; // not found
+    int oldP = H->array[i].priority;
+    H->array[i].priority = newP;
+    if (newP < oldP) heapifyUp(H, i);   // more urgent
+    else             heapifyDown(H, i); // less urgent
+}
+\end{lstlisting}
+
+% ============================================================
+\section{EXAM EXERCISES}
+% ============================================================
+
+% ---------- EX1 (last year's mid-term) ----------
+\subsection{[MT2025 Ex1] K Largest Elements Using a Heap}
+
+\textbf{Problem:} Return the $k$ largest elements of an array using a heap.
+
+\textbf{Strategy:} Maintain a \emph{min-heap of size $k$}.  Scan the array; if the current element is larger than the heap's minimum, replace the minimum with it.  After scanning, the heap contains exactly the $k$ largest elements.
+
+\begin{lstlisting}
+// Returns array of k largest elements (unsorted)
+// Time: O(n log k)   Space: O(k)
+Item* k_largest(int* arr, int n, int k) {
+    MinHeap H = createMinHeap(k);
+    // fill heap with first k elements
+    for (int i = 0; i < k; i++) {
+        Item it = {arr[i], i};
+        insert(&H, it);
+    }
+    // slide through the rest
+    for (int i = k; i < n; i++) {
+        // arr[i] is larger than current min?
+        if (arr[i] > H.array[0].priority) {
+            H.array[0].priority = arr[i]; // replace min
+            H.array[0].value    = i;
+            heapifyDown(&H, 0);           // restore heap
+        }
+    }
+    return H.array; // H.size == k
+}
+\end{lstlisting}
+
+\begin{notebox}
+\small\textbf{Complexity:} Build initial heap: $O(k\log k)$.  Process remaining $n-k$ elements: $O((n-k)\log k)$.  \textbf{Total: $O(n\log k)$}.\\
+\textbf{Alternative (simpler, O(n log n)):} build a max-heap from the whole array, call extractMax $k$ times.
+\end{notebox}
+
+% ---------- EX2 (last year's mid-term) ----------
+\subsection{[MT2025 Ex2] Cycle Detection in Undirected Graph (DFS)}
+
+\textbf{Problem:} Determine whether an undirected graph contains a cycle using depth-first search.
+
+\textbf{Key idea:} During DFS, if we reach a node that is already \emph{visited} and it is \emph{not the parent} of the current node, we have found a back-edge, which means a cycle exists.
+
+\begin{lstlisting}
+// Graph stored as adjacency list
+// visited[]: 0=unvisited, 1=visited
+// Returns 1 if cycle found, 0 otherwise
+
+int dfs_cycle(int u, int parent,
+              int** adj, int* deg,
+              int* visited) {
+    visited[u] = 1;
+    for (int i = 0; i < deg[u]; i++) {
+        int v = adj[u][i];
+        if (!visited[v]) {
+            if (dfs_cycle(v, u, adj, deg, visited))
+                return 1;
+        } else if (v != parent) {
+            return 1; // back edge -> cycle!
+        }
+    }
+    return 0;
+}
+
+int has_cycle(int n, int** adj, int* deg) {
+    int visited[n];
+    for (int i = 0; i < n; i++) visited[i] = 0;
+    for (int i = 0; i < n; i++) {
+        if (!visited[i])
+            if (dfs_cycle(i, -1, adj, deg, visited))
+                return 1;
+    }
+    return 0;
+}
+\end{lstlisting}
+
+\begin{notebox}
+\small\textbf{Why \texttt{v != parent}?}  In an undirected graph each edge $(u,v)$ appears in both adjacency lists. When we visit $v$ from $u$, we will see $u$ again in $v$'s list — that is not a cycle, it's the same edge. We skip the parent but flag any other already-visited neighbour.\\
+\textbf{Complexity:} $O(V + E)$ — standard DFS.
+\end{notebox}
+
+% ---------- EX3 (last year's mid-term) ----------
+\subsection{[MT2025 Ex3] Greedy Graph Colouring (Undirected)}
+
+\textbf{Problem:} Colour the vertices of an undirected graph so that no two adjacent vertices share a colour, using as few colours as possible (greedy heuristic).
+
+\textbf{Strategy:} Process vertices in order $0, 1, \ldots, n-1$.  For each vertex collect the colours already used by its neighbours, then assign the smallest colour not in that set.
+
+\begin{lstlisting}
+// color[]: result array, -1 = uncoloured
+// Returns number of colours used
+int greedy_coloring(int n, int** adj, int* deg) {
+    int color[n];
+    for (int i = 0; i < n; i++) color[i] = -1;
+
+    color[0] = 0; // first vertex gets colour 0
+
+    for (int u = 1; u < n; u++) {
+        // mark colours used by neighbours
+        int used[n];
+        for (int i = 0; i < n; i++) used[i] = 0;
+        for (int i = 0; i < deg[u]; i++) {
+            int v = adj[u][i];
+            if (color[v] != -1)
+                used[color[v]] = 1;
+        }
+        // assign smallest unused colour
+        int c = 0;
+        while (used[c]) c++;
+        color[u] = c;
+    }
+    // count distinct colours used
+    int max_color = 0;
+    for (int i = 0; i < n; i++)
+        if (color[i] > max_color) max_color = color[i];
+    return max_color + 1;
+}
+\end{lstlisting}
+
+\begin{notebox}
+\small\textbf{Greedy $\neq$ optimal.}  This gives at most $\Delta+1$ colours ($\Delta$ = max degree) but the ordering of vertices matters — the greedy result may not be the chromatic number $\chi(G)$.  Finding the true minimum is NP-hard.\\
+\textbf{Complexity:} $O(V \cdot (V + E))$ in the worst case (inner loops).\\
+\textbf{With adjacency matrix:} inner loop becomes $O(V)$, total $O(V^2)$.
+\end{notebox}
+
+% ============================================================
+\section{PREVIOUS EXAM EXERCISES (MT.md)}
+% ============================================================
+
+\subsection{[Prev] HeapSort}
+
+\textbf{Problem:} Sort an array using a heap.
+
+\textbf{Strategy (in-place, max-heap):}\\
+Phase 1 — build max-heap from bottom up (all non-leaf nodes). \\
+Phase 2 — repeatedly swap root (max) to end, shrink heap, heapify down.
+
+\begin{lstlisting}
+// heapifyDown(arr, i, heapSize) — max-heap version
+// swap largest child up if greater than parent
+void heapifyDownMax(int* A, int i, int sz) {
+    while (2*i+1 < sz) {
+        int l=2*i+1, r=2*i+2, big=l;
+        if (r < sz && A[r] > A[l]) big = r;
+        if (A[i] < A[big]) { swap(A+i, A+big); i=big; }
+        else break;
+    }
+}
+void heapSort(int* A, int n) {
+    // Phase 1: build max-heap  O(n)
+    for (int i = n/2-1; i >= 0; i--)
+        heapifyDownMax(A, i, n);
+    // Phase 2: sort  O(n log n)
+    for (int i = n-1; i >= 1; i--) {
+        swap(&A[0], &A[i]);       // max -> end
+        heapifyDownMax(A, 0, i);  // shrink heap
+    }
+}
+\end{lstlisting}
+
+\begin{notebox}
+\small\textbf{Complexity:} $O(n)$ build + $O(n\log n)$ sort $= O(n\log n)$. In-place, $O(1)$ extra space.\\
+\textbf{Note:} the 3rd parameter \texttt{heapSize} is needed because after each swap the logical heap shrinks — without it the function would heapify into the already-sorted tail.
+\end{notebox}
+
+\subsection{[Prev] Insert n Elements into AVL in O(n log n) — No Rotations}
+
+\textbf{Problem:} Insert $n$ distinct sorted elements into an empty AVL without triggering any rotation.
+
+\textbf{Trick:} Sort first, then always insert the median — the resulting tree is perfectly balanced by construction.
+
+\begin{lstlisting}
+// Assume arr[] is sorted ascending
+AVLNode* buildAVL(int* arr, int l, int r) {
+    if (l > r) return NULL;
+    int mid = (l + r) / 2;
+    AVLNode* root = create_node(arr[mid]);
+    root->left  = buildAVL(arr, l, mid-1);
+    root->right = buildAVL(arr, mid+1, r);
+    update_balance(root); // always 0 or +-1, no rotation
+    return root;
+}
+// Usage: sort arr O(n log n), then buildAVL(arr, 0, n-1) O(n)
+\end{lstlisting}
+
+\begin{notebox}
+\small\textbf{Why no rotations?} Inserting the median first guarantees $|h(L)-h(R)|\leq 1$ at every node — the tree is balanced immediately.\\
+\textbf{Total:} $O(n\log n)$ sort + $O(n)$ build.
+\end{notebox}
+
+\subsection{[Prev] AVL Without Stored Balance Field}
+
+\textbf{Problem:} Redefine rebalance and insert without using \texttt{node->balance}.
+
+\begin{lstlisting}
+// compute_balance calls height() on both subtrees
+int compute_balance(AVLNode* n) {
+    return height(n->left) - height(n->right);
+}
+AVLNode* rebalance_nofield(AVLNode* n) {
+    int b = compute_balance(n);     // O(n) !
+    if (b > 1) {
+        if (compute_balance(n->left) >= 0)
+            return rotate_right(n);
+        return rotate_LR(n);
+    }
+    if (b < -1) {
+        if (compute_balance(n->right) <= 0)
+            return rotate_left(n);
+        return rotate_RL(n);
+    }
+    return n;
+}
+AVLNode* insert_nofield(AVLNode* n, int key) {
+    if (n == NULL) return create_node(key);
+    if (key < n->key)
+        n->left  = insert_nofield(n->left,  key);
+    else if (key > n->key)
+        n->right = insert_nofield(n->right, key);
+    return rebalance_nofield(n);    // O(n) per node
+}
+\end{lstlisting}
+
+\begin{notebox}
+\small\textbf{Complexity:}\\
+\texttt{rebalance\_nofield}: $O(n)$ (height traversal).\\
+\texttt{insert\_nofield}: $O(\log n)$ nodes on path $\times\ O(n)$ per node $= O(n\log n)$ per insertion.\\
+\textbf{vs.} standard AVL insert with stored balance: $O(\log n)$.
+\end{notebox}
+
+\subsection{[Prev] Enraciner — Reroot a BST at a Given Key}
+
+\textbf{Problem:} Given BST $A$ and key $e \in A$, restructure $A$ so that the node holding $e$ becomes the root, preserving BST order.  Uses only rotations (functions already seen).
+
+\begin{lstlisting}
+// After call, the root->key == e
+AVLNode* enraciner(AVLNode* A, int e) {
+    if (A == NULL) return NULL;
+    if (e < A->key) {
+        A->left = enraciner(A->left, e); // e is root of left subtree
+        return rotate_right(A);           // pull e up
+    } else if (e > A->key) {
+        A->right = enraciner(A->right, e);// e is root of right subtree
+        return rotate_left(A);            // pull e up
+    }
+    return A; // e is already the root
+}
+\end{lstlisting}
+
+\textbf{Trace — make 16 the root:}
+\begin{verbatim}
+Original:         Step 1 (rotate_left on 14):
+     18                18
+    /  \              /  \
+  10    24          10    24
+  / \     \         / \     \
+ 7  14    30       7  16     30
+    / \               /
+   12  16            14
+                    /
+                   12
+Step 2 (rotate_left on 10):   Step 3 (rotate_right on 18):
+       18                            16
+      /  \                          /  \
+    16    24                      10    18
+   /        \                    / \      \
+  10         30                 7  14      24
+ /  \                              /         \
+7   14                            12          30
+    /
+   12
+\end{verbatim}
+
+\begin{notebox}
+\small\textbf{Complexity:} $O(d)$ where $d$ = depth of $e$ in $A$. For a balanced BST: $O(\log n)$; worst case $O(n)$.
+\end{notebox}
+
+\subsection{[Prev] Merge k Sorted Lists in O(n log k)}
+
+\textbf{Problem:} Given $k$ sorted lists with $n$ total elements, merge them into one sorted list.
+
+\begin{lstlisting}
+// Each heap item: priority = value, value = list_index
+// Also store position within list (extend Item if needed)
+typedef struct { int val; int list; int pos; } MItem;
+
+int* mergeKLists(int** lists, int* sizes, int k, int n) {
+    // min-heap of size k, keyed by current front element
+    MinHeap H = createMinHeap(k);
+    int* result = malloc(n * sizeof(int));
+    int ri = 0;
+
+    // init: first element of each list
+    for (int i = 0; i < k; i++) {
+        if (sizes[i] > 0) {
+            Item it = {lists[i][0], i};
+            insert(&H, it);
+        }
+    }
+    int pos[k]; // current position in each list
+    for (int i = 0; i < k; i++) pos[i] = 0;
+
+    while (!isEmpty(&H)) {
+        Item it = extractMin(&H);       // O(log k)
+        result[ri++] = it.priority;
+        int li = it.value;
+        pos[li]++;
+        if (pos[li] < sizes[li]) {
+            Item next = {lists[li][pos[li]], li};
+            insert(&H, next);           // O(log k)
+        }
+    }
+    return result;
+}
+\end{lstlisting}
+
+\begin{notebox}
+\small\textbf{Complexity:} $n$ iterations, each $O(\log k)$ $\Rightarrow$ \textbf{$O(n\log k)$}.\\
+\textbf{Example:} $k=3,\ [1,4,7],\ [2,5,8],\ [3,6,9]$. Init heap: $\{1,2,3\}$. Extract 1, insert 4; extract 2, insert 5, \ldots\ Result: $[1,2,3,4,5,6,7,8,9]$.
+\end{notebox}
+
+% ============================================================
+\section{COMPLEXITY SUMMARY}
+% ============================================================
+
+\begin{notebox}
+\small
+\begin{tabular}{lll}
+\textbf{Operation} & \textbf{AVL} & \textbf{Heap} \\
+\hline
+Search   & $O(\log n)$ & — \\
+Insert   & $O(\log n)$ & $O(\log n)$ \\
+Delete   & $O(\log n)$ & $O(\log n)$ \\
+Min/Max  & $O(\log n)$ & $O(1)$ \\
+Build from $n$ & $O(n\log n)$ & $O(n)$ \\
+\hline
+HeapSort       & \multicolumn{2}{l}{$O(n\log n)$, in-place} \\
+Merge $k$ lists & \multicolumn{2}{l}{$O(n\log k)$} \\
+ModifPriority  & \multicolumn{2}{l}{$O(n)$ search + $O(\log n)$} \\
+K largest      & \multicolumn{2}{l}{$O(n\log k)$} \\
+\end{tabular}
+\end{notebox}
+
+% ============================================================
+\section{QUICK REFERENCE — MUST REMEMBER}
+% ============================================================
+
+\begin{itemize}
+\item \textbf{Rotations:} update the \emph{lower} node's balance first, then the upper.
+\item \textbf{Delete case 3:} replace with \emph{inorder successor} (min of right subtree), then delete successor.
+\item \textbf{HeapifyUp} = after insert or priority decrease. \textbf{HeapifyDown} = after extractMin or priority increase.
+\item \textbf{Heap root} = always the minimum (index 0).
+\item \textbf{Cycle in undirected graph via DFS:} visited neighbour that is \emph{not the parent} $\Rightarrow$ cycle.
+\item \textbf{Greedy colouring:} for each vertex, collect neighbour colours, assign smallest unused.
+\item \textbf{Enraciner:} recurse toward $e$, rotate $e$ up on the way back. One rotation per level.
+\end{itemize}
+
+\end{multicols}
+\end{document}
